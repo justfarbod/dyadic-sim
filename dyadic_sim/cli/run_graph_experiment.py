@@ -10,6 +10,7 @@ import argparse
 import csv
 import json
 import os
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -46,6 +47,9 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--frequency", choices=["several days", "more than half the days",
                                                 "nearly every day"], default="nearly every day")
     parser.add_argument("--orientation", default="cbt")
+    parser.add_argument("--therapist", help="Override the therapist model only")
+    parser.add_argument("--patient", help="Override the patient model only")
+    parser.add_argument("--therapist-prompt", choices=["auto", "cbt", "magnet"], default="auto")
     parser.add_argument("--max-tokens", type=int, default=300)
     parser.add_argument("--model-mode", choices=["paper", "local"], default="paper",
                         help="Paper model routing or a no-API local Ollama adaptation")
@@ -70,16 +74,19 @@ def _load_turns(session_dir: Path) -> list[dict]:
 
 def _run_dialogue(profile: dict, graph_path: Path, condition: str, repeat: int,
                   profile_number: int, folder: Path, models: Models,
-                  orientation: str, turns: int, max_tokens: int) -> list[dict]:
+                  orientation: str, turns: int, max_tokens: int,
+                  therapist_prompt: str = "auto") -> list[dict]:
     pointer = folder / "session.json"
     prior = PatientPrior(case_name="no_complaint", profile_text=profile_text(profile))
     if pointer.exists():
         session_id = read_json(pointer)["session_id"]
-        dyad = Dyad(models.dialogue, models.dialogue, "no_complaint",
-                    orientation=orientation, session_id=session_id, patient_prior=prior)
+        dyad = Dyad(models.therapist_model, models.patient_model, "no_complaint",
+                    orientation=orientation, session_id=session_id, patient_prior=prior,
+                    therapist_prompt=therapist_prompt)
     else:
-        dyad = Dyad(models.dialogue, models.dialogue, "no_complaint",
+        dyad = Dyad(models.therapist_model, models.patient_model, "no_complaint",
                     orientation=orientation, patient_prior=prior,
+                    therapist_prompt=therapist_prompt,
                     patient_id=f"{condition}_r{repeat:02d}_p{profile_number:02d}")
         write_json(pointer, {"session_id": dyad.session.session_id,
                              "session_dir": str(dyad.session.session_dir.resolve())})
@@ -130,7 +137,11 @@ def main() -> None:
     if args.repeats < 1 or args.turns < 1:
         raise ValueError("--repeats and --turns must be positive")
     conditions = selected_conditions(args.conditions)
-    models = Models.from_env(mode=args.model_mode)
+    models = replace(Models.from_env(mode=args.model_mode), therapist=args.therapist,
+                     patient=args.patient)
+    if args.model_mode == "local" and any(
+            model.endswith(("-cloud", ":cloud")) for model in models.required()):
+        raise ValueError("Cloud models are not allowed in local mode")
     preflight = CompletionClient(models, args.output_dir / "preflight_trace.jsonl")
     preflight.preflight()
     if args.check:
@@ -143,7 +154,8 @@ def main() -> None:
     design = {"case": "no_complaint", "conditions": conditions,
               "repeats": args.repeats, "profiles_per_graph": 2, "turns": args.turns,
               "frequency": args.frequency, "orientation": args.orientation,
-              "models": json.loads(json.dumps(models.__dict__)),
+              "models": {key: value for key, value in json.loads(json.dumps(models.__dict__)).items()
+                         if value is not None},
               "graph_model_endpoint": (
                   f"{os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434').rstrip('/')}/v1"
                   if args.model_mode == "local" else
@@ -153,6 +165,8 @@ def main() -> None:
               "sources": ["https://osf.io/y3ta6/",
                           "https://arxiv.org/pdf/2512.05836",
                           "https://github.com/UKPLab/emnlp2026-graph2counsel"]}
+    if args.therapist_prompt != "auto":
+        design["therapist_prompt"] = args.therapist_prompt
     if manifest_path.exists():
         previous = read_json(manifest_path)
         if {k: previous[k] for k in design} != design:
@@ -193,7 +207,7 @@ def main() -> None:
                 write_json(folder / "profile.json", profile)
                 turns = _run_dialogue(profile, graph_path, condition, repeat, number,
                                       folder, models, args.orientation, args.turns,
-                                      args.max_tokens)
+                                      args.max_tokens, args.therapist_prompt)
                 reverse_path = folder / "reconstructed_graph.json"
                 if reverse_path.exists():
                     reverse_graph = read_json(reverse_path)

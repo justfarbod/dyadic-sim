@@ -46,6 +46,16 @@ class Models:
     judge: str = "gpt-4o"
     dialogue: str = "mistral-nemo"
     mode: str = "paper"
+    therapist: str | None = None
+    patient: str | None = None
+
+    @property
+    def therapist_model(self) -> str:
+        return self.therapist or self.dialogue
+
+    @property
+    def patient_model(self) -> str:
+        return self.patient or self.dialogue
 
     @classmethod
     def from_env(cls, mode: str = "paper") -> Models:
@@ -67,14 +77,16 @@ class Models:
         return cls(process=llama, themes=llama, edges=(llama, qwen, "gpt-4o-mini"))
 
     def required(self) -> set[str]:
-        return {self.process, self.themes, *self.edges, self.profile, self.judge, self.dialogue}
+        return {self.process, self.themes, *self.edges, self.profile, self.judge,
+                self.therapist_model, self.patient_model}
 
 
 class CompletionClient:
-    def __init__(self, models: Models, trace_path: Path):
+    def __init__(self, models: Models, trace_path: Path, *, require_gpu: bool = False):
         self.models = models
         self.trace_path = trace_path
         self._clients: dict[str, OpenAI] = {}
+        self.require_gpu = require_gpu
 
     def _client(self, model: str) -> OpenAI:
         kind = self._provider(model)
@@ -102,7 +114,8 @@ class CompletionClient:
             return "ollama"
         if model.startswith(("gpt-", "o1", "o3", "o4")):
             return "openai"
-        if model != self.models.dialogue and os.getenv("GRAPH_MODEL_BASE_URL"):
+        if model not in {self.models.dialogue, self.models.therapist_model,
+                         self.models.patient_model} and os.getenv("GRAPH_MODEL_BASE_URL"):
             return "graph_endpoint"
         return "ollama"
 
@@ -126,6 +139,13 @@ class CompletionClient:
     def complete(self, model: str, system: str, user: str, *, temperature: float = 0,
                  max_tokens: int = 3000, json_output: bool = True) -> object:
         for attempt in range(3):
+            if self.require_gpu:
+                from dyadic_sim.generation.agents.ollama_runtime import OllamaRuntime
+
+                if self._provider(model) != "ollama":
+                    raise ValueError("GPU-enforced graph construction requires local Ollama")
+                runtime = OllamaRuntime(require_gpu=True)
+                runtime.ensure_gpu(model)
             request = {
                 "model": model,
                 "messages": [{"role": "system", "content": system},
@@ -136,6 +156,8 @@ class CompletionClient:
             if json_output and self._provider(model) == "ollama":
                 request["response_format"] = {"type": "json_object"}
             response = self._client(model).chat.completions.create(**request)
+            if self.require_gpu:
+                gpu = runtime.assert_gpu(model)
             content = response.choices[0].message.content or ""
             self.trace_path.parent.mkdir(parents=True, exist_ok=True)
             with self.trace_path.open("a", encoding="utf-8") as stream:
@@ -145,6 +167,7 @@ class CompletionClient:
                                          "response_id": response.id,
                                          "system_fingerprint": response.system_fingerprint,
                                          "usage": response.usage.model_dump() if response.usage else None,
+                                         "gpu": gpu if self.require_gpu else None,
                                          "attempt": attempt + 1}, ensure_ascii=False) + "\n")
             if not json_output:
                 return content

@@ -10,6 +10,8 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=0.86.0",
+    "filelock>=3.16",
+    "huggingface-hub>=0.30",
     "matplotlib>=3.11.0",
     "openai>=2.29.0",
     "openpyxl>=3.1.0",
@@ -22,6 +24,7 @@ dependencies = [
     "torch",
     "torchvision",
     "transformers>=4.48.0",
+    "tokenizers>=0.21",
 ]
 
 [[tool.uv.index]]

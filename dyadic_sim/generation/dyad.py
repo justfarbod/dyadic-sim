@@ -1,9 +1,12 @@
+import json
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
 from dyadic_sim.generation.agents.agent_factory import build_agent
 from dyadic_sim.generation.agents.base_agent import BaseAgent
+from dyadic_sim.generation.agents.magnet import counselor_context, resolve_prompt
 from dyadic_sim.generation.opening import opening_utterance
 from dyadic_sim.generation.priors.patient_prior import PatientPrior, build_patient_prior
 from dyadic_sim.generation.priors.therapist_prior import (
@@ -42,7 +45,9 @@ class Dyad:
         session_id: str | None = None,
         patient_id: str | None = None,
         patient_prior: PatientPrior | None = None,
+        therapist_prompt: str = "auto",
     ):
+        self.therapist_prompt = resolve_prompt(therapist_prompt, therapist_model)
         # A saved session is checked before anything is built, written or sent:
         # one from another generator version, or one whose patient prompt the
         # caller cannot rebuild, must not grow (dyadic_sim/generation/session.py,
@@ -50,6 +55,11 @@ class Dyad:
         resumed = None
         if session_id:
             resumed = resume_session(session_id)
+            metadata = json.loads(resumed._metadata_path.read_text(encoding="utf-8"))
+            if (resumed.therapist_model != therapist_model
+                    or resumed.patient_model != patient_model
+                    or metadata.get("therapist_prompt", "cbt") != self.therapist_prompt):
+                raise ValueError("Cannot resume with a different model or therapist prompt")
             check_continuable(resumed, prior_supplied=patient_prior is not None)
 
         # Build priors
@@ -84,6 +94,8 @@ class Dyad:
                 # Marks the record so a plain resume cannot rebuild it from case_name.
                 self.session.patient_prompt_source = "supplied"
                 self.session.save_metadata({"patient_prompt_source": "supplied"})
+
+            self.session.save_metadata({"therapist_prompt": self.therapist_prompt})
 
     def run(self, n_turns: int = 10, max_tokens: int = 300) -> Session:
         """
@@ -146,6 +158,9 @@ class Dyad:
                 history=history,
                 patient_turn=patient_text,
             )
+
+            if self.therapist_prompt == "magnet":
+                therapist_system, therapist_messages = counselor_context(history, patient_text, opening)
 
             therapist_response = self.therapist_agent.complete(
                 system_prompt=therapist_system,

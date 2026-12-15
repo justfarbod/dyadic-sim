@@ -38,6 +38,8 @@ def parse_args() -> argparse.Namespace:
     # Main mode
     parser.add_argument("--therapist", type=str, help="Therapist model name (e.g. llama3.1)")
     parser.add_argument("--patient", type=str, help="Patient model name (e.g. llama3.1)")
+    parser.add_argument("--therapist-prompt", choices=["auto", "cbt", "magnet"], default="auto",
+                        help="auto uses MAGneT's counselor prompt for MAGneT models")
     parser.add_argument("--case", type=str, default="afraid_of_dogs", help="Patient case name")
     parser.add_argument(
         "--patient-id",
@@ -118,8 +120,10 @@ def main() -> None:
                 orientation=meta.get("orientation", "psychodynamic"),
                 session_id=session_id,
                 patient_id=args.patient_id,
+                therapist_prompt=(meta.get("therapist_prompt", "cbt")
+                                  if args.therapist_prompt == "auto" else args.therapist_prompt),
             )
-        except IncompatibleSessionError as exc:
+        except (IncompatibleSessionError, ValueError) as exc:
             print(f"Error: {exc}")
             sys.exit(1)
         dyad.run(n_turns=args.additional_turns, max_tokens=args.max_tokens)
@@ -146,6 +150,7 @@ def main() -> None:
         case_name=args.case,
         orientation=args.orientation,
         patient_id=args.patient_id,
+        therapist_prompt=args.therapist_prompt,
     )
 
     session = dyad.run(n_turns=args.turns, max_tokens=args.max_tokens)

@@ -33,6 +33,7 @@ providers:
     models:
       - llama3.1
       - mistral-nemo
+      - llama3-magnet:q4_k_m
 
 # Active role assignments for a session
 # These are the defaults; override at runtime with --therapist / --patient flags

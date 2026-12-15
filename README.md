@@ -16,6 +16,12 @@ clinical tool.
 | CI | [![tests](https://github.com/JoseAlanis/dyadic-sim/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/JoseAlanis/dyadic-sim/actions/workflows/tests.yml) |
 | Meta | [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE) [![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue.svg)](pyproject.toml) |
 
+To compare the optional **Llama3-MAGneT therapist** with Mistral-Nemo, run
+`uv run python compare_therapists.py`. It prepares missing local models, requires
+GPU inference, and generates 40 paired-profile sessions plus blinded human-review
+materials. See [THERAPIST_COMPARISON.md](THERAPIST_COMPARISON.md) for setup,
+resuming, results, and independent therapist selection.
+
 ## How a session works
 
 - **Priors.** The therapist prior is `config/priors/therapist/base.yaml` plus an

@@ -44,3 +44,7 @@ manuscript/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local Ollama installation and model weights
+.ollama-models/
+.ollama-runtime/

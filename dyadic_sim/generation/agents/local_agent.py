@@ -14,6 +14,8 @@ import os
 from openai import APIConnectionError, OpenAI
 
 from dyadic_sim.generation.agents.base_agent import AgentResponse, BaseAgent, Message
+from dyadic_sim.generation.agents.magnet import is_magnet
+from dyadic_sim.generation.agents.ollama_runtime import OllamaRuntime
 
 
 class LocalAgent(BaseAgent):
@@ -21,9 +23,7 @@ class LocalAgent(BaseAgent):
 
     def __init__(self, model: str, role: str, base_url: str | None = None):
         super().__init__(model, role)
-        self.base_url = base_url or os.getenv(
-            "OLLAMA_BASE_URL", "http://localhost:11434"
-        )
+        self.base_url = os.getenv("OLLAMA_BASE_URL") or base_url or "http://localhost:11434"
         # Ollama's OpenAI-compatible endpoint.
         #
         # The timeout is load-bearing, not defensive boilerplate. Left unset,
@@ -49,6 +49,18 @@ class LocalAgent(BaseAgent):
         formatted = [{"role": "system", "content": system_prompt}]
         for msg in messages:
             formatted.append({"role": msg.role, "content": msg.content})
+
+        if is_magnet(self.model):
+            result = OllamaRuntime(self.base_url).chat(
+                self.model, [{**message, "content": message["content"].strip()}
+                             for message in formatted],
+                max_tokens=max_tokens, temperature=temperature,
+            )
+            return AgentResponse(
+                content=result["message"]["content"], model=self.model,
+                input_tokens=result.get("prompt_eval_count"),
+                output_tokens=result.get("eval_count"), provider="ollama",
+            )
 
         response = self._client.chat.completions.create(
             model=self.model,

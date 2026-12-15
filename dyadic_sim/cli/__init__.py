@@ -13,6 +13,7 @@ import runpy
 import sys
 
 COMMANDS = {
+    "compare-therapists": "dyadic_sim.cli.compare_therapists",
     "run": "dyadic_sim.cli.run",
     "run-symptom-experiments": "dyadic_sim.cli.run_symptom_experiments",
     "run-graph-experiment": "dyadic_sim.cli.run_graph_experiment",
