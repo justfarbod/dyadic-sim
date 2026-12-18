@@ -86,3 +86,8 @@ duplicate earlier trimmed text exactly. These checks are sensitive to formatting
 All measures are reported separately. AnnoMI contains human-performed
 motivational interviewing demonstrations, and the other three references are
 synthetic. None supplies clinical ground truth for patient realism.
+
+## V6 replication study
+
+See the [study scripts](scripts/v6_realism/README.md) for generation, verification,
+scoring, symptom-level results, figures and the PDF report.

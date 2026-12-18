@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V6 conversation realism · 18 Dec 2026</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:#f0f5f6;color:#122d40;margin:0 auto;padding:20px;max-width:1160px}h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.7px;margin:0}
+nav,.controls,header{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}
+header{justify-content:space-between}button,select,a{font:inherit;font-weight:600;background:white;color:#1f4055;border:1px solid #c8d8e1;border-radius:6px;cursor:pointer;padding:7px 12px;text-decoration:none}
+button[aria-pressed=true]{color:white;background:#006d67;border-color:#006d67}button:hover,select:hover,a:hover{border-color:#006d67}figure{overflow:auto;background:white;border-radius:9px;margin:14px 0;border:1px solid #d5e0e6}img{width:100%;min-width:770px;display:block}footer{font-size:14px;color:#425769;margin-bottom:15px}
+[hidden]{display:none}label{font-weight:600;font-size:15px}select{font-weight:500;margin-left:4px}a{font-size:14px}.controls{gap:14px}
+@media print{body{padding:0}header,nav,.controls,footer{display:none}figure{border:none}img{min-width:0}}
+</style>
+<header><h1>V6 conversation realism</h1><a id="download" download>Save figure as SVG</a></header>
+<nav aria-label="Figure"><button data-id="speech">Patient speech</button><button data-id="ratings">Judge ratings</button><button data-id="repetition">Repetition</button><button data-id="levels">Symptom levels</button><button data-id="turns">By turn</button><button data-id="symptoms_qwen">Qwen by symptom</button></nav>
+<div class="controls"><label id="cohort">Show <select id="scope"><option value="_qwen">Qwen by level · 180 sessions</option><option value="">All pairings · 540 sessions</option></select></label>
+<label id="label">Patient label <select id="kind"><option value="C">Change</option><option value="positive">Positive tone</option><option value="negative">Negative tone</option></select></label></div>
+<figure><img id="plot" alt="Patient speech" aria-live="polite"></figure>
+<footer>Patient model first, therapist second. Llama denotes Llama 3.1, Mistral denotes Mistral Nemo and Qwen denotes Qwen 3.5 397B-A17B. All three pairings cover the same 180 conditions. Level 0 has no symptoms. At level 3, only the target symptom occurs nearly every day. AnnoMI contains human demonstrations of motivational interviewing. The other three references are synthetic. Qwen 2.5 7B supplied the automatic ratings.</footer>
+<script>
+const images=/*DATA*/null;
+const el=id=>document.getElementById(id);
+let section='speech';
+const buttons=Array.from(document.querySelectorAll('button'));
+function show(){
+  const fixed=['levels','repetition','symptoms_qwen'].includes(section);
+  el('cohort').hidden=fixed;
+  el('label').hidden=section!=='turns';
+  const key=section+(section==='turns'?'_'+el('kind').value:'')+(fixed?'':el('scope').value);
+  el('plot').src=el('download').href=images[key];
+  el('plot').alt=buttons.find(b=>b.dataset.id===section).textContent+' · '+key;
+  el('download').download='v6-'+key+'.svg';
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(section===b.dataset.id)));
+}
+buttons.forEach(b=>b.onclick=()=>{section=b.dataset.id;show()});
+el('scope').onchange=el('kind').onchange=show;
+show()
+</script></html>
