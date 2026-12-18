@@ -32,6 +32,13 @@ explicit = true
 [project.scripts]
 dyadic-sim = "dyadic_sim.cli:main"
 
+[project.optional-dependencies]
+realism = [
+    "lexicalrichness>=0.5.1",
+    "nltk>=3.10.4",
+    "scipy>=1.17.1",
+]
+
 [tool.hatch.build.targets.sdist]
 include = ["dyadic_sim", "config", "tests", "README.md", "LICENSE", "CITATION.cff"]
 

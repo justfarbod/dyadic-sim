@@ -110,6 +110,11 @@ README).
 - `RUBRIC_JUDGE.md`: LLM rubric judge rating MADRS, GAD-7 and OASIS items
   from transcripts, with a synthetic dose-response/specificity evaluation.
 
+## Compare conversation realism
+
+[REALISM.md](REALISM.md) describes the automatic PSI-Bench and Therapy-Eval
+comparison with four imported datasets, including local model ratings.
+
 ## Tests
 
 ```bash
